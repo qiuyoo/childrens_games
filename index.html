@@ -1,14 +1,62 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Duck Jump River - Typing Game</title>
-<style>body{margin:0;padding:0;display:flex;justify-content:center;align-items:center;min-height:100vh;background-color:#87CEEB;}#gameCanvas{display:block;margin:0 auto;}</style>
+<title>儿童打字小游戏</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: linear-gradient(160deg, #3fb3e8 0%, #87CEEB 45%, #d9f3ff 100%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 24px; color: #0a2a44;
+  }
+  h1 {
+    font-size: clamp(28px, 5vw, 44px); font-weight: 900;
+    text-shadow: 0 2px 0 rgba(255,255,255,.5); margin-bottom: 8px; text-align: center;
+  }
+  .sub { font-size: clamp(14px, 2.4vw, 18px); opacity: .8; margin-bottom: 36px; text-align: center; }
+  .cards { display: flex; flex-wrap: wrap; gap: 24px; justify-content: center; width: 100%; max-width: 760px; }
+  .card {
+    flex: 1 1 300px; max-width: 340px; text-decoration: none; color: inherit;
+    background: rgba(255,255,255,.85); border-radius: 24px; padding: 28px 24px;
+    box-shadow: 0 14px 40px rgba(10,42,68,.22); border: 2px solid rgba(255,255,255,.9);
+    transition: transform .15s ease, box-shadow .15s ease; text-align: center;
+  }
+  .card:hover { transform: translateY(-6px); box-shadow: 0 22px 54px rgba(10,42,68,.3); }
+  .emoji { font-size: 72px; line-height: 1; margin-bottom: 14px; }
+  .name { font-size: 24px; font-weight: 900; margin-bottom: 8px; }
+  .desc { font-size: 15px; opacity: .78; line-height: 1.5; }
+  .go {
+    display: inline-block; margin-top: 18px; padding: 10px 26px; border-radius: 999px;
+    background: linear-gradient(180deg, #ffd45e, #ff9d3d); color: #4a2b00;
+    font-weight: 900; font-size: 16px;
+  }
+  footer { margin-top: 40px; font-size: 13px; opacity: .6; }
+</style>
 </head>
 <body>
-<div id="game-container" tabindex="0" style="outline: none;"></div>
-<script src="js/pixi.min.js"></script>
-<script src="js/game.js?14"></script>
+  <h1>🎮 儿童打字小游戏</h1>
+  <div class="sub">选一个游戏，一边玩一边练键盘</div>
+
+  <div class="cards">
+    <a class="card" href="duck/">
+      <div class="emoji">🦆</div>
+      <div class="name">打字过河</div>
+      <div class="desc">把单词一个字母一个字母打对，小鸭子就跳过河。分三关，从短单词到长单词。</div>
+      <span class="go">开始玩 →</span>
+    </a>
+
+    <a class="card" href="abc-blaster/">
+      <div class="emoji">🔫</div>
+      <div class="name">字母方块射手</div>
+      <div class="desc">按下屏幕上的字母，把飞过来的方块打碎。按键盘一排排练，打得越多枪越厉害。</div>
+      <span class="go">开始玩 →</span>
+    </a>
+  </div>
+
+  <footer>用键盘上的字母键玩 · 建议用电脑打开</footer>
 </body>
 </html>

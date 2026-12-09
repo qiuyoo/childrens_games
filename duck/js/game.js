@@ -1,3 +1,10 @@
+// 分级词表：一关一次过河，从短单词到长单词，全部小写
+const DUCK_LEVELS = [
+    { name: '第 1 关 · 短单词', words: ['cat', 'dog', 'sun', 'hat', 'pen', 'cup', 'box', 'fox'] },
+    { name: '第 2 关 · 四字母', words: ['fish', 'bird', 'jump', 'milk', 'tree', 'star', 'frog', 'cake'] },
+    { name: '第 3 关 · 长单词', words: ['apple', 'water', 'happy', 'tiger', 'green', 'music', 'smile', 'duck'] }
+];
+
 class DuckJumpGame {
     constructor() {
         // 获取窗口大小
@@ -23,7 +30,18 @@ class DuckJumpGame {
         this.app.stage.addChild(this.gameContainer);
         
         this.gameState = 'START'; // START, PLAYING, END
-        this.words = ['fine', 'house', 'was', 'a', 'house', 'sky', 'was', 'blue', 'and', 'the', 'sun', 'was', 'yellow']; // 示例单词
+
+        // 读取当前关卡（用 sessionStorage 在"下一关/再试一次"之间传递）
+        let lv = parseInt(sessionStorage.getItem('duckLevel') || '0', 10);
+        if (isNaN(lv) || lv < 0 || lv >= DUCK_LEVELS.length) lv = 0;
+        this.levelIndex = lv;
+        this.levelName = DUCK_LEVELS[lv].name;
+        this.words = DUCK_LEVELS[lv].words.slice();
+
+        // 成绩统计
+        this.correctCount = 0;
+        this.errorCount = 0;
+
         this.currentWordIndex = 0;
         this.currentCharIndex = 0; // 当前正在输入的字符位置
         this.currentInput = '';
@@ -57,16 +75,21 @@ class DuckJumpGame {
     }
 
     handleMessage(event) {
-        //const {eventName, data} = JSON.parse(event.data);
-
-        const {eventName, data} = {"eventName":"onBoot","data":{"text":["AAAA BBBB CCCC DDDD EEEE FFFF GGGG HHHH IIII JJJJ KKKK LLLL MMMM NNNN OOOO PPPP QQQQ RRRR SSSS TTTT UUUU VVVV WWWW XXXX YYYY ZZZZ"],"dropSpeed":5,"dropInterval":2,"info":{"chapterId":"76ed56e319ae70cc8c53add394883e2c","index":1,"text":["behind something familiar neighbor though something morning pillow neighbor helped familiar"],"contentType":3,"onFail":"next","onSuccess":"next","proficiency":0,"goalSpeed":20,"minSpeed":1,"maxDuration":600,"minAccuracy":90},"acceptableErrNum":10}}
-
-
-        if (eventName === 'onBoot') {
-            const {text, dropSpeed, dropInterval, info, acceptableErrNum} = data;
-            this.words = text[0].split(' ');
-            this.setup();
+        // 被平台嵌入时，父窗口会发 onBoot 带上本次要练的内容
+        let payload;
+        try {
+            payload = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+        } catch (e) {
+            return;
         }
+        if (!payload || payload.eventName !== 'onBoot') return;
+
+        const data = payload.data || {};
+        if (data.text && data.text[0]) {
+            this.words = data.text[0].trim().split(/\s+/);
+            this.levelName = '';
+        }
+        this.setup();
     }
 
     postMessageToParent(eventName, data) {
@@ -79,15 +102,15 @@ class DuckJumpGame {
 
 
     onResize() {
-        // 更新背景大小
+        // 背景宽度要保持整关的宽度，只更新高度（之前错写成一屏宽，一缩放就塌）
         if (this.background) {
-            this.background.width = window.innerWidth;
+            this.background.width = this.worldWidth || window.innerWidth;
             this.background.height = window.innerHeight;
         }
-        // 更新水面大小
+        // 更新水面位置
         if (this.water) {
-            this.water.width = window.innerWidth;
-            this.water.y = window.innerHeight - 100;
+            this.water.width = this.worldWidth || window.innerWidth;
+            this.water.y = window.innerHeight - 50;
         }
     }
 
@@ -197,10 +220,14 @@ class DuckJumpGame {
             
             // 加载音效
             await this.initSounds();
-            
-            window.parent.postMessage({ eventName: 'onReady' }, '*');
-            // 资源加载完成后设置游戏
-            // this.setup();
+
+            if (window.parent && window.parent !== window) {
+                // 被平台嵌入：告诉父窗口准备好了，等它发 onBoot
+                window.parent.postMessage({ eventName: 'onReady' }, '*');
+            } else {
+                // 单机直接打开：自己启动
+                this.setup();
+            }
         } catch (error) {
             console.error('Error loading assets:', error);
         }
@@ -217,6 +244,8 @@ class DuckJumpGame {
     }
 
     setup() {
+        if (this.didSetup) return; // 避免被父窗口消息和单机启动各调一次
+        this.didSetup = true;
         this.createBackground();
         //this.createClouds();
         this.createGround();
@@ -230,10 +259,14 @@ class DuckJumpGame {
     }
 
     createBackground() {
+        // 根据单词数量算出整关有多宽，让背景/水面铺满，后面不会出现空白
+        const n = this.words.length;
+        this.worldWidth = Math.max(window.innerWidth * 2, 630 + (n - 1) * 400 + 1242);
+
         // 创建背景
         this.background = new PIXI.TilingSprite(
             PIXI.Assets.get('background'),
-            window.innerWidth * 6,
+            this.worldWidth,
             window.innerHeight
         );
         this.gameContainer.addChild(this.background);
@@ -318,7 +351,7 @@ class DuckJumpGame {
         // 创建水面
         this.water = new PIXI.TilingSprite(
             PIXI.Assets.get('water'),
-            window.innerWidth * 6,
+            this.worldWidth,
             100
         );
         this.water.y = window.innerHeight - 50;
@@ -326,16 +359,37 @@ class DuckJumpGame {
     }
 
     createStartScreen() {
-        this.startText = new PIXI.Text('按空格开始游戏', {
+        const title = (this.levelName ? this.levelName + '\n' : '') + '按空格开始游戏';
+        this.startText = new PIXI.Text(title, {
             fontFamily: 'Arial',
             fontSize: 36,
             fill: 0x000000,
             align: 'center',
+            lineHeight: 48
         });
         this.startText.anchor.set(0.5);
         this.startText.x = this.app.screen.width / 2;
         this.startText.y = this.app.screen.height / 2;
         this.app.stage.addChild(this.startText);
+    }
+
+    createHud() {
+        // 左上角显示：关卡 · 进度 · 打错次数
+        this.hudText = new PIXI.Text('', {
+            fontFamily: 'Arial',
+            fontSize: 22,
+            fill: 0x333333
+        });
+        this.hudText.x = 20;
+        this.hudText.y = 20;
+        this.app.stage.addChild(this.hudText);
+        this.updateHud();
+    }
+
+    updateHud() {
+        if (!this.hudText) return;
+        const name = this.levelName || '打字过河';
+        this.hudText.text = `${name}    进度 ${Math.min(this.currentWordIndex + 1, this.words.length)}/${this.words.length}    打错 ${this.errorCount}`;
     }
 
     setupKeyboardListeners() {
@@ -359,6 +413,7 @@ class DuckJumpGame {
     startGame() {
         this.gameState = 'PLAYING';
         this.app.stage.removeChild(this.startText);
+        this.createHud();
         this.gameStartTime = Date.now();
         // 开始播放背景音乐
         if (this.sounds.bgm) {
@@ -505,11 +560,13 @@ class DuckJumpGame {
         
         // 检查当前字符
         if (this.currentCharIndex < currentWord.length) {
-            const isCorrect = inputChar === currentWord[this.currentCharIndex];
+            // 不区分大小写：打 a 也能过 A，小孩不用一直按 Shift
+            const isCorrect = inputChar.toLowerCase() === currentWord[this.currentCharIndex].toLowerCase();
             const charObj = charObjects[this.currentCharIndex];
 
             if (isCorrect) {
                 // 字符正确
+                this.correctCount++;
                 charObj.background.clear();
                 charObj.background.beginFill(0x00FF00, 0.8);
                 charObj.background.drawRect(0, 0, 30, 40);
@@ -519,7 +576,7 @@ class DuckJumpGame {
                 this.currentCharIndex++;
 
                 // 检查是否完成整个单词
-                if (this.currentInput === currentWord) {
+                if (this.currentCharIndex === currentWord.length) {
                     setTimeout(() => {
                         // 隐藏单词
                         currentBlock.wordContainer.visible = false;
@@ -528,7 +585,8 @@ class DuckJumpGame {
                         this.currentCharIndex = 0;
                         this.currentInput = '';
                         this.currentWordIndex++;
-                        
+                        this.updateHud();
+
                         // 移动鸭子到当前方块
                         this.moveDuck();
                         
@@ -542,6 +600,8 @@ class DuckJumpGame {
                 }
             } else {
                 // 字符错误，播放错误音效
+                this.errorCount++;
+                this.updateHud();
                 if (this.sounds.miss) {
                     this.playSound(this.sounds.miss);
                 }
@@ -697,9 +757,12 @@ class DuckJumpGame {
         
         this.gameState = 'END';
         const gameDuration = (Date.now() - this.gameStartTime) / 1000;
+        const totalKeys = this.correctCount + this.errorCount;
+        const accuracy = totalKeys ? Math.round(this.correctCount / totalKeys * 100) : 100;
+        const speed = Math.round(this.words.length * 60 / gameDuration);
         const gameResult = {
-            speed: this.words.length * 60 / gameDuration,
-            accuracy: 100,
+            speed: speed,
+            accuracy: accuracy,
             duration: gameDuration,
         };
         window.parent.postMessage({ eventName: 'submitGame', data: gameResult }, '*');
@@ -737,20 +800,24 @@ class DuckJumpGame {
         titleText.y = this.app.screen.height / 2 - 100;
         dialogContainer.addChild(titleText);
 
-        // 创建提示文本
-        const congratsText = new PIXI.Text('恭喜你顺利通过！', {
-            fontFamily: 'Arial',
-            fontSize: 36,
-            fill: 0xFFFFFF,
-            align: 'center'
-        });
+        // 创建成绩文本：正确率 / 用时 / 打错次数
+        const congratsText = new PIXI.Text(
+            `正确率 ${accuracy}%\n用时 ${gameDuration.toFixed(1)} 秒 · 打错 ${this.errorCount} 次`,
+            {
+                fontFamily: 'Arial',
+                fontSize: 30,
+                fill: 0xFFFFFF,
+                align: 'center',
+                lineHeight: 42
+            }
+        );
         congratsText.anchor.set(0.5);
         congratsText.x = this.app.screen.width / 2;
         congratsText.y = this.app.screen.height / 2 - 20;
         dialogContainer.addChild(congratsText);
 
         // 创建按钮
-        const createButton = (text, x, isRetry = false) => {
+        const createButton = (text, x, onClick) => {
             const button = new PIXI.Container();
             
             // 按钮背景
@@ -788,22 +855,23 @@ class DuckJumpGame {
                 buttonBg.texture = normalTexture;
             });
 
-            if (isRetry) {
-                button.on('pointerdown', () => {
-                    window.location.reload();
-                });
-            } else {
-                button.on('pointerdown', () => {
-                    window.parent.postMessage({ eventName: 'onComplete' }, '*');
-                });
-            }
+            button.on('pointerdown', onClick);
 
             dialogContainer.addChild(button);
         };
 
-        // 创建两个按钮
-        createButton('再试一次', this.app.screen.width / 2 - 150, true);
-        createButton('继续学习', this.app.screen.width / 2 + 150, false);
+        // 左边：再玩一次本关
+        createButton('再试一次', this.app.screen.width / 2 - 150, () => {
+            sessionStorage.setItem('duckLevel', String(this.levelIndex));
+            window.location.reload();
+        });
+
+        // 右边：还有下一关就进下一关，最后一关则从头再来
+        const isLastLevel = this.levelIndex >= DUCK_LEVELS.length - 1;
+        createButton(isLastLevel ? '再玩一次' : '下一关', this.app.screen.width / 2 + 150, () => {
+            sessionStorage.setItem('duckLevel', String(isLastLevel ? 0 : this.levelIndex + 1));
+            window.location.reload();
+        });
     }
 
     updateCamera() {

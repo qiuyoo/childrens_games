@@ -3,12 +3,18 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Duck Jump River - Typing Game</title>
+<title>打字过河 - Duck Jump River</title>
 <style>body{margin:0;padding:0;display:flex;justify-content:center;align-items:center;min-height:100vh;background-color:#87CEEB;}#gameCanvas{display:block;margin:0 auto;}</style>
 </head>
 <body>
 <div id="game-container" tabindex="0" style="outline: none;"></div>
 <script src="js/pixi.min.js"></script>
-<script src="js/game.js?14"></script>
+<!-- 3D 鸭子：three.js 用模块方式加载，挂到 window.THREE；加载失败时游戏自动退回原来的序列帧鸭子 -->
+<script type="module">
+import * as THREE from './js/three/three.module.js';
+window.THREE = THREE;
+</script>
+<script src="js/duck3d.js?7"></script>
+<script src="js/game.js?19"></script>
 </body>
 </html>
